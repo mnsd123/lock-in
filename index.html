@@ -181,6 +181,9 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 /* ================= DỮ LIỆU PLAN ================= */
 const PLAN_START = '2026-11-20', W1 = '2026-11-23', PLAN_END = '2027-02-05', TET = '2027-02-06';
 const INBODY_DAYS = { '2026-12-20': 'InBody mốc 1', '2027-01-17': 'InBody mốc 2', '2027-02-05': 'InBody cuối' };
+// Lịch riêng tháng 12 (từ 30/11): đá bóng cố định T2 + T4 (20:30). Hết 31/12 tự quay về lịch gốc.
+const DEC_FROM = '2026-11-30', DEC_TO = '2026-12-31';
+const inDec = s => s >= DEC_FROM && s <= DEC_TO;
 
 const MUSCLES = {
   chest:'Ngực', fdelt:'Vai trước', sdelt:'Vai giữa', rdelt:'Vai sau', traps:'Cầu vai · lưng giữa', lats:'Lưng xô',
@@ -283,6 +286,32 @@ SESSIONS.bonus = { name:'Buổi phụ', tag:'Pump · nhẹ', focus:'Vai giữa, 
   BX('crunch', [2,3,3], ['12–15','12–15','12–15'])
 ]};
 
+// ===== Lịch tháng 12: buổi Upper nhẹ thứ 2 (trước bóng 20:30) =====
+ALLEX.shpm = { id:'shpm', name:'Shoulder press máy', type:'acc', sets:[3,3,3], reps:['8–10','8–10','8–10'], rest:'1:30', inc:'+1 nấc', m:{fdelt:1,sdelt:.5,triceps:.5}, tip:'Tựa lưng chắc, đẩy lên không khoá hẳn tay, hạ chậm 2–3 giây. Buổi nhẹ trước bóng: dừng ở RIR 2–3.' };
+ALLEX.chestpm = { id:'chestpm', name:'Chest press máy', type:'acc', sets:[2,2,2], reps:['10–12','10–12','10–12'], rest:'1:30', inc:'+1 nấc', m:{chest:1,fdelt:.5,triceps:.5}, tip:'Nhẹ, giữ ngực rộng và bả vai khoá, không đẩy tới sập.' };
+ALLEX.plank = { id:'plank', name:'Plank (giây)', type:'core', sets:[3,3,3], reps:['40','40','40'], rest:'0:45', inc:'+5 giây', m:{abs:1,oblique:.5}, tip:'Ô rep ghi số giây giữ được. Siết mông và bụng, không võng lưng.' };
+ALLEX.copen = { id:'copen', name:'Copenhagen plank (giây, mỗi bên)', type:'core', sets:[2,2,2], reps:['20','20','20'], rest:'0:45', inc:'+5 giây', m:{adductor:1,oblique:.5}, tip:'Bổ trợ đá bóng: bảo vệ cơ khép háng. Ô rep ghi số giây giữ mỗi bên.' };
+const UL = (id, n, reps, rest) => Object.assign({}, ALLEX[id], { sets:[n,n,n], reps:[reps,reps,reps], rest: rest || ALLEX[id].rest, bonus:true });
+SESSIONS.upperL = { name:'Upper nhẹ', tag:'Nhẹ · trước bóng', focus:'Ưu tiên vai, thêm lưng, ngực, tay nhẹ + core + bổ trợ bóng · RIR 2–3 · bóng 20:30 ngay sau buổi này', dur:'60–70 phút', ex:[
+  UL('shpm', 3, '8–10', '1:30'),
+  UL('cablelat', 4, '12–15', '1:00'),
+  UL('revpec', 3, '12–15', '1:00'),
+  UL('latpd', 2, '10–12', '1:30'),
+  UL('chestpm', 2, '10–12', '1:30'),
+  UL('cableCurl', 2, '10–12', '1:00'),
+  UL('tripd', 2, '10–12', '1:00'),
+  UL('plank', 3, '40'),
+  UL('pallof', 3, '10', '0:45'),
+  UL('copen', 2, '20', '0:45')
+]};
+// Tháng 12: Push A bỏ chân (chân dồn sang T6 + T7), Push B thêm 2 bài chân nhẹ + core
+const DEC_PUSHB_EXTRA = () => [ALLEX.squat, ALLEX.legext, Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })];
+const DEC_META = {
+  pushA: { focus:'Ngực, vai, tay trước · tháng 12 bỏ chân (chân tập T6 + T7)', dur:'60–70 phút' },
+  pushB: { focus:'Ngực trên, vai, tay trước + chân nhẹ 2 bài + core · tháng 12', dur:'85–95 phút' }
+};
+const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inDec(s) && DEC_META[key] ? DEC_META[key] : {});
+
 const WEEK_RIR = ['3','2–3','2–3','2','3–4','2','1–2','1–2','3–4','1–2','1','1'];
 const WEEK_NOTE = [
   'Tuần 0: cắt 30% số set, chọn tạ khởi điểm gần mức hiện tại.',
@@ -323,6 +352,7 @@ const PHASE = ['GD1 · Nền tảng','GD2 · Xây','GD3 · Nét'];
 function plannedSession(s) {
   const w = weekOf(s), d = dow(s);
   if (w < 0 || w > 11) return null;
+  if (inDec(s)) return ['upperL','pullB','ball','pushA','pullA','pushB','rest'][d];
   if (w === 0) return [null,null,null,null,'pullA','core','rest'][d];
   if (w === 11) return ['pushA','pullA','ball','pushB','pullB',null,null][d];
   return ['pushA','pullB','ball','pushB','pullA','core','rest'][d];
@@ -343,12 +373,17 @@ if (UI.date < PLAN_START) UI.date = PLAN_START;
 function sessionKeyFor(s) { return (S.logs[s] && S.logs[s].session) || plannedSession(s) || 'rest'; }
 
 // Danh sách bài theo plan, đã áp dụng các lần thay bài cố định (cho mọi buổi sau)
-function baseList(key) {
+function baseList(key, s) {
   const sw = S.custom.swaps[key] || {};
-  return (SESSIONS[key] || { ex: [] }).ex.map(e => sw[e.id] && ALLEX[sw[e.id]] ? ALLEX[sw[e.id]] : e);
+  let list = (SESSIONS[key] || { ex: [] }).ex.map(e => sw[e.id] && ALLEX[sw[e.id]] ? ALLEX[sw[e.id]] : e);
+  if (s && inDec(s)) {
+    if (key === 'pushA') list = list.filter(e => !e.leg);
+    else if (key === 'pushB') list = list.concat(DEC_PUSHB_EXTRA());
+  }
+  return list;
 }
 function plannedList(s, key) {
-  const w = weekOf(s); let list = baseList(key);
+  const w = weekOf(s); let list = baseList(key, s);
   if (w === 11 && key === 'pullA') list = list.filter(e => !e.leg);
   const log = S.logs[s] || UI.drafts[s];
   if (log && log.session === key && log.swap) list = list.map(e => log.swap[e.id] && ALLEX[log.swap[e.id]] ? ALLEX[log.swap[e.id]] : e);
@@ -363,7 +398,7 @@ function exList(s, key, noExtra) {
 const primaryOf = ex => Object.entries(ex.m).sort((a, b) => b[1] - a[1])[0][0];
 function swapExercise(s, oldId, newId, permanent) {
   const log = getLog(s), key = log.session, w = weekOf(s), ex = ALLEX[newId];
-  const base = baseList(key).map(e => e.id);
+  const base = baseList(key, s).map(e => e.id);
   const last = lastSets(newId, 0, s), n = log.ex[oldId] ? log.ex[oldId].sets.length : setCount(ex, w);
   const fresh = { v: 0, sets: Array.from({ length: n }, () => ({ kg: last ? last.sets[0].kg : '', rep: '', rir: '', done: false })) };
   const ne = {}; let put = false;
@@ -686,8 +721,8 @@ function figLevels(lvOf) {
   const back = { trapU: lvOf('trapU'), trapM: lvOf('trapM'), rdelt: Math.max(lvOf('rdelt'), lvOf('sdelt')), lats: lvOf('lats'), triLong: lvOf('triLong'), triLat: lvOf('triLat'), forearm: lvOf('forearm'), lowback: lvOf('lowback'), glute: lvOf('glute'), ham: lvOf('ham'), calf: lvOf('calf') };
   return { front, back };
 }
-function sessionTargets(key) {
-  const m = {}; (SESSIONS[key] || { ex: [] }).ex.forEach(e => { for (const [k, w] of Object.entries(fineM(e))) m[k] = (m[k] || 0) + w; });
+function sessionTargets(key, s) {
+  const m = {}; (s && inDec(s) ? baseList(key, s) : (SESSIONS[key] || { ex: [] }).ex).forEach(e => { for (const [k, w] of Object.entries(fineM(e))) m[k] = (m[k] || 0) + w; });
   return k => !m[k] ? 0 : m[k] >= 2 ? 4 : m[k] >= 1 ? 3 : m[k] >= .5 ? 2 : 1;
 }
 
@@ -719,15 +754,15 @@ function viewToday() {
   const status = w < 0 ? `Plan bắt đầu ${short(PLAN_START)}` : w > 11 ? 'Plan 11 tuần đã xong' : `Tuần ${w} · ${PHASE[phaseOf(w)]}`;
   let html = `<div class="between"><span class="eyebrow">${fmtDate(s)}${s === t ? ' · hôm nay' : ''}</span><span class="mono small dim">${daysToTet > 0 ? 'Tết còn ' + daysToTet + ' ngày' : 'Chúc mừng năm mới'}</span></div>${strip}`;
 
-  const lv = sessionTargets(key); const L = figLevels(lv);
+  const lv = sessionTargets(key, s); const L = figLevels(lv);
   const showBack = ['pullA','pullB'].includes(key);
   const ib = INBODY_DAYS[s] ? `<span class="chip" style="background:#0F2A18;color:var(--good)">${INBODY_DAYS[s]} · sáng lúc đói</span>` : '';
   html += `<section class="hero"><div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0">
     <h1>${esc(sess.name)}</h1>
-    <span style="font-size:13px;font-weight:600;color:var(--acc)">${esc(sess.tag)} · ${esc(sess.focus)}</span>
+    <span style="font-size:13px;font-weight:600;color:var(--acc)">${esc(sess.tag)} · ${esc(sessMeta(key, s).focus)}</span>
     <span class="small muted" style="line-height:1.5">${w >= 0 && w <= 11 ? esc(WEEK_NOTE[w]) : status}</span>
     <div class="row" style="flex-wrap:wrap;margin-top:auto;gap:6px">
-      <span class="chip acc">${status}</span>${sess.dur ? `<span class="chip">${sess.dur}</span>` : ''}${sess.ex.length && w >= 0 && w <= 11 ? `<span class="chip">RIR bài chính ${WEEK_RIR[w]}</span>` : ''}${ib}
+      <span class="chip acc">${status}</span>${inDec(s) ? '<span class="chip">Lịch tháng 12</span>' : ''}${sessMeta(key, s).dur ? `<span class="chip">${sessMeta(key, s).dur}</span>` : ''}${sess.ex.length && w >= 0 && w <= 11 ? `<span class="chip">RIR bài chính ${WEEK_RIR[w]}</span>` : ''}${ib}
     </div></div>
     ${sess.ex.length ? `<div style="flex-shrink:0;width:96px;display:flex;align-items:center;justify-content:center">${figure(showBack, showBack ? L.back : L.front, 92, 'Nhóm cơ của buổi ' + sess.name)}</div>` : ''}
   </section>`;
@@ -793,7 +828,7 @@ function exCard(ex, i, log, s, w, extra) {
   return h + `</article>`;
 }
 
-const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
+const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
 function viewLog() {
   const t = todayStr(), mon = d => addDays(d, -dow(d));
   const dates = Object.keys(S.logs).filter(isTrained).sort();
@@ -823,7 +858,7 @@ function viewLog() {
     }
     h += `<span class="tiny" style="text-align:right;line-height:1.4;font-variant-numeric:tabular-nums">${s7.ton ? fmtKg(s7.ton) : '–'}<br><span class="dim">${s7.sets} set</span></span></div>`;
   });
-  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
+  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
   return h;
 }
 function viewPlan() {
