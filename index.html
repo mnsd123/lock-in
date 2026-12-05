@@ -203,7 +203,7 @@ const FDEF = { chest:{ chestM:1 }, traps:{ trapM:1 }, triceps:{ triLat:1 }, bice
 const EXSPLIT = {
   bench:{ chest:{ chestM:.6, chestL:.25, chestU:.15 } },
   incdb:{ chest:{ chestU:.7, chestM:.3 } }, incbb:{ chest:{ chestU:.7, chestM:.3 } },
-  cablefly:{ chest:{ chestU:.8, chestM:.2 } }, hilofly:{ chest:{ chestL:.8, chestM:.2 } },
+  cablefly:{ chest:{ chestU:.8, chestM:.2 } }, hilofly:{ chest:{ chestL:.8, chestM:.2 } }, dip:{ chest:{ chestL:.7, chestM:.3 }, triceps:{ triLat:.5, triLong:.5 } },
   ohtri:{ triceps:{ triLong:1 } }, skull:{ triceps:{ triLong:.6, triLat:.4 } },
   tripd:{ triceps:{ triLat:.8, triLong:.2 } }, ropepd:{ triceps:{ triLat:.7, triLong:.3 } },
   inccurl:{ biceps:{ bicepsM:1 } }, preacher:{ biceps:{ bicepsM:1 } },
@@ -226,6 +226,7 @@ const SESSIONS = {
     { id:'bench', name:'Bench press', alt:'Dumbbell bench hoặc máy chest press', rule:'cb', type:'main', sets:[4,4,5], reps:['6–8','5–7','4–6'], rest:'2:30–3:00', inc:'+2.5 kg', m:{chest:1,fdelt:.5,triceps:.5}, tip:'5 điểm tiếp xúc, kéo bả vai về sau và xuống, hạ thanh chạm ngực dưới, khuỷu 45–60°.' },
     { id:'ohp', name:'Overhead press', type:'main', sets:[3,3,4], reps:['6–8','5–7','4–6'], rest:'2:30', inc:'+2.5 kg', m:{fdelt:1,sdelt:.5,triceps:.5}, tip:'Siết mông và bụng, thanh đi sát mặt, khoá tay ngay trên đầu, không ưỡn lưng.' },
     { id:'incdb', name:'Incline dumbbell press', alt:'Incline machine hoặc Smith incline', rule:'cb', type:'acc', sets:[3,3,3], reps:['8–10','8–10','6–10'], rest:'2:00', inc:'+1–2 kg', m:{chest:1,fdelt:.5} },
+    { id:'dip', name:'Dip (máy trợ lực)', alt:'Bench dip hoặc Triceps pushdown', assist:true, type:'acc', sets:[3,3,3], reps:['8–10','8–10','6–10'], rest:'2:00', inc:'giảm 1 nấc trợ lực', m:{chest:.6,triceps:1,fdelt:.25}, tip:'Ô KG là mức trợ lực: số càng thấp càng nặng. Thân hơi chúi trước để vào ngực dưới, khuỷu chếch nhẹ, hạ đến khi cánh tay trên song song sàn, không nhún vai. Đau vai thì dừng ở độ sâu thoải mái. Đủ rep ở mọi set thì giảm 1 nấc trợ lực.' },
     { id:'latraise', name:'Lateral raise', type:'iso', sets:[3,4,4], reps:['12–15','12–15','12–20'], rest:'1:00–1:15', inc:'+1 kg', m:{sdelt:1}, tip:'Khuỷu cong nhẹ, nâng ngang vai, tay hơi chếch trước thân, không nhún vai.' },
     { id:'bbcurl', name:'Barbell hoặc EZ curl', type:'acc', sets:[3,3,3], reps:['8–10','8–10','6–10'], rest:'1:30', inc:'+2.5 kg', m:{biceps:1,forearm:.5} },
     { id:'squat', name:'Squat (nhẹ)', alt:'Leg press (nhẹ)', rule:'odd', type:'leg', leg:true, sets:[3,3,3], reps:['8–10','8–10','6–10'], rest:'2:00–2:30', inc:'+2.5 kg', m:{quad:1,glute:.5,adductor:.5}, tip:'Tuần lẻ squat, tuần chẵn leg press. Dừng ở RIR 2–3, lưng hoặc gối khó chịu thì đổi sang leg press.' },
@@ -307,7 +308,7 @@ SESSIONS.upperL = { name:'Upper nhẹ', tag:'Nhẹ · trước bóng', focus:'Ư
 // Tháng 12: Push A bỏ chân (chân dồn sang T6 + T7), Push B thêm 2 bài chân nhẹ + core
 const DEC_PUSHB_EXTRA = () => [ALLEX.squat, ALLEX.legext, Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })];
 const DEC_META = {
-  pushA: { focus:'Ngực, vai, tay trước · tháng 12 bỏ chân (chân tập T6 + T7)', dur:'60–70 phút' },
+  pushA: { focus:'Ngực, vai, tay trước · tháng 12 bỏ chân (chân tập T6 + T7)', dur:'65–75 phút' },
   pushB: { focus:'Ngực trên, vai, tay trước + chân nhẹ 2 bài + core · tháng 12', dur:'85–95 phút' }
 };
 const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inDec(s) && DEC_META[key] ? DEC_META[key] : {});
@@ -987,7 +988,7 @@ function viewStats() {
   h += `</section>`;
 
   // Sức mạnh: e1RM theo bài
-  const lifts = ['bench','ohp','csrow','pullup','latpd','dbsp','incbb','squat'];
+  const lifts = ['bench','ohp','csrow','pullup','dip','latpd','dbsp','incbb','squat'];
   const has = lifts.filter(id => Object.values(S.logs).some(l => l.ex && l.ex[id] && l.ex[id].sets.some(x => x.done && x.kg && x.rep)));
   const lift = UI.lift && lifts.includes(UI.lift) ? UI.lift : (has[0] || 'bench');
   const pts = Object.entries(S.logs).filter(([, l]) => l.ex && l.ex[lift]).map(([d, l]) => {
