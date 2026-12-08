@@ -374,14 +374,23 @@ if (UI.date < PLAN_START) UI.date = PLAN_START;
 function sessionKeyFor(s) { return (S.logs[s] && S.logs[s].session) || plannedSession(s) || 'rest'; }
 
 // Danh sách bài theo plan, đã áp dụng các lần thay bài cố định (cho mọi buổi sau)
+// Thứ tự tập: bài nặng trước, chân nhẹ ở giữa, bài cô lập và tay ở cuối (bài cuối là bài dễ bỏ nhất)
+const ORDER = {
+  pushA: ['bench','ohp','incdb','dip','latraise','bbcurl','squat','legext'],
+  pushB: ['dbsp','incbb','squat','legext','cablefly','hilofly','cablelat','inccurl','preacher','hammer','crunch'],
+  pullA: ['pullup','csrow','linrow','legcurl','adduct','skull','tripd','rdfly'],
+  pullB: ['latpd','highrow','srow','facepull','ohtri','ropepd']
+};
 function baseList(key, s) {
   const sw = S.custom.swaps[key] || {};
-  let list = (SESSIONS[key] || { ex: [] }).ex.map(e => sw[e.id] && ALLEX[sw[e.id]] ? ALLEX[sw[e.id]] : e);
+  let orig = (SESSIONS[key] || { ex: [] }).ex.slice();
   if (s && inDec(s)) {
-    if (key === 'pushA') list = list.filter(e => !e.leg);
-    else if (key === 'pushB') list = list.concat(DEC_PUSHB_EXTRA());
+    if (key === 'pushA') orig = orig.filter(e => !e.leg);
+    else if (key === 'pushB') orig = orig.concat(DEC_PUSHB_EXTRA());
   }
-  return list;
+  const ord = ORDER[key];
+  if (ord) { const at = e => { const i = ord.indexOf(e.id); return i < 0 ? 99 : i; }; orig = orig.map((e, i) => [e, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(x => x[0]); }
+  return orig.map(e => sw[e.id] && ALLEX[sw[e.id]] ? ALLEX[sw[e.id]] : e);
 }
 function plannedList(s, key) {
   const w = weekOf(s); let list = baseList(key, s);
