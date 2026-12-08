@@ -819,6 +819,7 @@ function exCard(ex, i, log, s, w, extra) {
         <input class="cell mono${dc}" type="number" inputmode="numeric" aria-label="Rep set ${j + 1}" placeholder="${esc(reps)}" value="${esc(x.rep)}" data-act="set" data-id="${ex.id}" data-j="${j}" data-f="rep">
         <input class="cell mono${dc}" type="number" inputmode="numeric" aria-label="RIR set ${j + 1}" placeholder="${esc(rir)}" value="${esc(x.rir)}" data-act="set" data-id="${ex.id}" data-j="${j}" data-f="rir">
         <button class="check" aria-pressed="${x.done}" aria-label="Xong set ${j + 1}" data-act="done" data-id="${ex.id}" data-j="${j}">${CHECK}</button></div>`;
+      if (x.done && x.rir === '' && ex.type === 'main') h += `<div class="row" style="gap:6px;align-items:center;padding:0 0 6px"><span class="tiny dim">Set ${j + 1} còn dư mấy rep (RIR)?</span>${[0, 1, 2, 3, 4].map(v => `<button class="btn" style="padding:4px 10px;min-width:34px" data-act="rirpick" data-id="${ex.id}" data-j="${j}" data-v="${v}">${v}${v === 4 ? '+' : ''}</button>`).join('')}</div>`;
     });
     h += `<div class="row" style="flex-wrap:wrap;gap:4px 16px"><button class="linkbtn" data-act="addset" data-id="${ex.id}">+ Thêm set</button><button class="linkbtn" data-act="swapex" data-id="${ex.id}">Thay bài</button>${e.sets.length > 1 ? `<button class="linkbtn" style="color:var(--dim)" data-act="delset" data-id="${ex.id}">Bớt 1 set</button>` : ''}${ex.alt ? `<button class="linkbtn" data-act="variant" data-id="${ex.id}">Đổi sang: ${esc(exName(ex, e.v ? 0 : 1))}</button>` : ''}</div>`;
     if (ex.assist && !e.v) h += `<div class="hint">Trợ lực càng thấp càng nặng. Tải thực ≈ ${(bodyWeight() - (+(e.sets.find(x => x.kg !== '') || {}).kg || 0)).toFixed(1)} kg (cân ${bodyWeight()} kg trừ trợ lực). Ghi 0 nếu kéo bằng sức mình.</div>`;
@@ -1087,6 +1088,7 @@ document.addEventListener('click', async ev => {
     }
     commit(s);
   }
+  else if (act === 'rirpick') { getLog(s).ex[b.dataset.id].sets[+b.dataset.j].rir = b.dataset.v; commit(s); }
   else if (act === 'addset') { const e = getLog(s).ex[b.dataset.id]; const l = e.sets[e.sets.length - 1]; e.sets.push({ kg: l ? l.kg : '', rep:'', rir:'', done:false }); commit(s); }
   else if (act === 'delset') { const e = getLog(s).ex[b.dataset.id]; e.sets.pop(); commit(s); }
   else if (act === 'variant') {
@@ -1106,6 +1108,7 @@ document.addEventListener('click', async ev => {
   else if (act === 'addsess') { delete UI.drafts[s]; S.logs[s] = b.dataset.k === 'free' ? { session: 'free', ex: {}, done: false, extra: true } : Object.assign(buildLog(s, b.dataset.k), { extra: true }); save(); UI.open = null; toast('Đã thêm ' + SESSIONS[b.dataset.k].name + ' vào ' + short(s)); }
   else if (act === 'swapex') {
     const id = b.dataset.id, log = getLog(s);
+    if (ALLEX[id].type === 'main' && !(await ask('Đây là bài chính. Đổi bài sẽ làm app mất số liệu so sánh và gợi ý tạ. Vẫn muốn thay?'))) return;
     UI.swapping = id;
     $('#swapTitle').textContent = 'Thay bài: ' + exName(ALLEX[id], (log.ex[id] || {}).v || 0);
     const same = Object.values(ALLEX).filter(e => e.id !== id && !log.ex[e.id] && primaryOf(e) === primaryOf(ALLEX[id]));
