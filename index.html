@@ -307,6 +307,19 @@ SESSIONS.upperL = { name:'Upper nhẹ', tag:'Nhẹ · trước bóng', focus:'Ư
   UL('pallof', 3, '10', '0:45'),
   UL('copen', 2, '20', '0:45')
 ]};
+// Upper tổng hợp (thứ 7 12/12): thay Push B, gộp phần chính của Pull A đã nghỉ hôm 11/12. Xen kẽ đẩy và kéo để bài nào cũng làm khi còn tươi.
+const UM = (id, n, reps, rest) => Object.assign({}, ALLEX[id], { sets:[n,n,n], reps:[reps,reps,reps], rest: rest || ALLEX[id].rest });
+SESSIONS.upperM = { name:'Upper tổng hợp', tag:'Gộp · 12/12', focus:'Đẩy và kéo xen kẽ: OHP, pull-up, incline, row, vai giữa, lat, vai sau, tay · không tập chân', dur:'75–85 phút', ex:[
+  UM('ohp', 3, '6–8', '2:30'),
+  UM('pullup', 3, '6–10', '2:00'),
+  UM('incdb', 3, '8–10', '2:00'),
+  UM('csrow', 3, '8–10', '2:00'),
+  UM('cablelat', 3, '12–15', '1:00'),
+  UM('latpd', 2, '10–12', '1:30'),
+  UM('facepull', 3, '12–15', '1:00'),
+  UM('cableCurl', 2, '10–12', '1:00'),
+  UM('ohtri', 2, '10–12', '1:15')
+]};
 // Tháng 12: Push A bỏ chân (chân dồn sang T6 + T7), Push B thêm 2 bài chân nhẹ + core
 const DEC_PUSHB_EXTRA = () => [ALLEX.squat, ALLEX.legext, Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })];
 const DEC_META = {
@@ -355,6 +368,7 @@ const PHASE = ['GD1 · Nền tảng','GD2 · Xây','GD3 · Nét'];
 function plannedSession(s) {
   const w = weekOf(s), d = dow(s);
   if (w < 0 || w > 11) return null;
+  if (s === '2026-12-12') return 'upperM';
   if (inDec(s)) return ['upperL','pullB','ball','pushA','pullA','pushB','rest'][d];
   if (w === 0) return [null,null,null,null,'pullA','core','rest'][d];
   if (w === 11) return ['pushA','pullA','ball','pushB','pullB',null,null][d];
@@ -841,7 +855,7 @@ function exCard(ex, i, log, s, w, extra) {
   return h + `</article>`;
 }
 
-const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
+const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', upperM: '#2DD4BF', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
 function viewLog() {
   const t = todayStr(), mon = d => addDays(d, -dow(d));
   const dates = Object.keys(S.logs).filter(isTrained).sort();
@@ -871,7 +885,7 @@ function viewLog() {
     }
     h += `<span class="tiny" style="text-align:right;line-height:1.4;font-variant-numeric:tabular-nums">${s7.ton ? fmtKg(s7.ton) : '–'}<br><span class="dim">${s7.sets} set</span></span></div>`;
   });
-  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
+  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['upperM','Upper gộp'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
   return h;
 }
 function viewPlan() {
