@@ -184,7 +184,8 @@ const INBODY_DAYS = { '2026-12-20': 'InBody mốc 1', '2027-01-17': 'InBody mố
 // Lịch riêng tháng 12 (từ 30/11): đá bóng cố định T2 + T4 (20:30). Hết 31/12 tự quay về lịch gốc.
 const DEC_FROM = '2026-11-30', DEC_TO = '2026-12-31';
 const inDec = s => s >= DEC_FROM && s <= DEC_TO;
-// Từ 14/12: đá bóng cố định T4 + CN (20:30). Lịch: T2 Push A · T3 Pull A · T4 bóng · T5 Push B · T6 Pull B · T7 nghỉ · CN bóng. Tuần 11 giữ lịch về đích.
+// Từ 14/12: đá bóng cố định T4 + CN (20:30). Lịch: T2 Push A · T3 Pull A · T4 bóng · T5 Push B · T6 Pull B · T7 Upper vai + tay · CN bóng. Tuần 11 giữ lịch về đích.
+// Tuần 14–20/12 (ngoại lệ): nghỉ T3, T5 Pull A, T6 Push B, T7 Pull B bỏ chân (sáng CN đá bóng).
 const FB_FROM = '2026-12-14';
 const inFB = s => s >= FB_FROM && weekOf(s) <= 10;
 
@@ -323,6 +324,18 @@ SESSIONS.upperM = { name:'Upper tổng hợp', tag:'Gộp · 12/12', focus:'Đ�
   UM('cableCurl', 2, '10–12', '1:00'),
   UM('ohtri', 2, '10–12', '1:15')
 ]};
+// Upper vai + tay (T7 hằng tuần từ 21/12): ưu tiên vai, không tập chân vì CN đá bóng. Xen kẽ đẩy và kéo, tay và core ở cuối.
+SESSIONS.upperS = { name:'Upper vai + tay', tag:'T7 · Upper', focus:'Ưu tiên vai (giữa, sau), lưng chi tiết, tay + core · không tập chân (CN đá bóng) · RIR 2', dur:'60–70 phút', ex:[
+  UM('dbsp', 3, '8–10', '2:00'),
+  UM('cablelat', 4, '12–15', '1:00'),
+  UM('latpd', 3, '10–12', '1:30'),
+  UM('revpec', 3, '12–15', '1:00'),
+  UM('chestpm', 2, '10–12', '1:30'),
+  UM('facepull', 2, '12–15', '1:00'),
+  UM('cableCurl', 2, '10–12', '1:00'),
+  UM('tripd', 2, '10–12', '1:00'),
+  UM('plank', 2, '40')
+]};
 // Tháng 12: Push A bỏ chân (chân dồn sang T6 + T7), Push B thêm 2 bài chân nhẹ + core
 const DEC_PUSHB_EXTRA = () => [ALLEX.squat, ALLEX.legext, Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })];
 const DEC_META = {
@@ -334,7 +347,7 @@ const FB_META = {
   pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước · không tập chân (sau bóng T4)', dur:'65–75 phút' },
   pullB: { focus:'Lưng, vai sau, tay sau + chân nhẹ 2 bài (leg press, leg extension)', dur:'80–90 phút' }
 };
-const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inFB(s) && FB_META[key] ? FB_META[key] : inDec(s) && DEC_META[key] ? DEC_META[key] : {});
+const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inFB(s) && FB_META[key] ? FB_META[key] : inDec(s) && DEC_META[key] ? DEC_META[key] : {}, s === '2026-12-19' && key === 'pullB' ? { focus:'Lưng, vai sau, tay sau · bỏ chân vì sáng mai đá bóng', dur:'65–75 phút' } : {});
 
 const WEEK_RIR = ['3','2–3','2–3','2','3–4','2','1–2','1–2','3–4','1–2','1','1'];
 const WEEK_NOTE = [
@@ -377,7 +390,9 @@ function plannedSession(s) {
   const w = weekOf(s), d = dow(s);
   if (w < 0 || w > 11) return null;
   if (s === '2026-12-12') return 'upperM';
-  if (inFB(s)) return ['pushA','pullA','ball','pushB','pullB','rest','ball'][d];
+  const WK4 = { '2026-12-15':'rest', '2026-12-17':'pullA', '2026-12-18':'pushB', '2026-12-19':'pullB' };
+  if (WK4[s]) return WK4[s];
+  if (inFB(s)) return ['pushA','pullA','ball','pushB','pullB','upperS','ball'][d];
   if (inDec(s)) return ['upperL','pullB','ball','pushA','pullA','pushB','rest'][d];
   if (w === 0) return [null,null,null,null,'pullA','core','rest'][d];
   if (w === 11) return ['pushA','pullA','ball','pushB','pullB',null,null][d];
@@ -423,7 +438,7 @@ function baseList(key, s) {
 }
 function plannedList(s, key) {
   const w = weekOf(s); let list = baseList(key, s);
-  if (w === 11 && (key === 'pullA' || key === 'pullB')) list = list.filter(e => !e.leg);
+  if ((w === 11 && (key === 'pullA' || key === 'pullB')) || (s === '2026-12-19' && key === 'pullB')) list = list.filter(e => !e.leg);
   const log = S.logs[s] || UI.drafts[s];
   if (log && log.session === key && log.swap) list = list.map(e => log.swap[e.id] && ALLEX[log.swap[e.id]] ? ALLEX[log.swap[e.id]] : e);
   return list;
@@ -868,7 +883,7 @@ function exCard(ex, i, log, s, w, extra) {
   return h + `</article>`;
 }
 
-const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', upperM: '#2DD4BF', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
+const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', upperM: '#2DD4BF', upperS: '#14B8A6', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
 function viewLog() {
   const t = todayStr(), mon = d => addDays(d, -dow(d));
   const dates = Object.keys(S.logs).filter(isTrained).sort();
@@ -898,7 +913,7 @@ function viewLog() {
     }
     h += `<span class="tiny" style="text-align:right;line-height:1.4;font-variant-numeric:tabular-nums">${s7.ton ? fmtKg(s7.ton) : '–'}<br><span class="dim">${s7.sets} set</span></span></div>`;
   });
-  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['upperM','Upper gộp'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
+  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['upperM','Upper gộp'],['upperS','Upper T7'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
   return h;
 }
 function viewPlan() {
