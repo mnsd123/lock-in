@@ -189,7 +189,7 @@ const inDec = s => s >= DEC_FROM && s <= DEC_TO;
 const FB_FROM = '2026-12-14';
 const inFB = s => s >= FB_FROM && s <= PLAN_END && weekOf(s) <= 10;
 // ===== Sau Tết: kế hoạch 27 tuần 10/2 → 10/8/2027 (tuần 1 bắt đầu T2 8/2, tập từ T4 10/2) =====
-// T2 Push A · T3 Pull B · T4 bóng · T5 Push B · T6 Pull A · T7, CN nghỉ. Chân chính ở T2 (leg press) và T6 (RDL, leg curl, calf).
+// T2 Push A · T3 Pull B · T4 bóng · T5 Push B · T6 Pull A · T7, CN nghỉ. Chân chính ở T2 (leg press 3 + leg extension 2) và T6 (RDL 3 + calf 3).
 const P2_START = '2027-02-10', P2_W1 = '2027-02-08', P2_END = '2027-08-10';
 const inP2 = s => s >= P2_START && s <= P2_END;
 const p2n = s => Math.floor(diffDays(P2_W1, s) / 7) + 1;
@@ -292,16 +292,16 @@ ALLEX.rdl = { id:'rdl', name:'Romanian deadlift (RDL)', alt:'RDL tạ đơn', ru
 ALLEX.calf = { id:'calf', name:'Calf raise', alt:'Calf raise ngồi', rule:'odd', type:'leg', leg:true, sets:[3,3,3], reps:['12–15','12–15','12–15'], rest:'1:00', inc:'+1 nấc', m:{calf:1}, tip:'Hạ hết cỡ để căng bắp chân, dừng 1 giây ở đỉnh, không nảy.' };
 // Sau Tết (10/2–10/8): T2 Push A · T3 Pull B · T4 bóng · T5 Push B · T6 Pull A. Thứ tự bài ghi thẳng ở đây.
 const P2_LIST = {
-  pushA: ['bench','incdb','latraise','dip',['legpress',{reps:['8–10','8–10','8–10']}],'bbcurl',['calf',{sets:[2,2,2]}]],
+  pushA: ['bench','incdb','latraise','dip',['legpress',{reps:['8–10','8–10','8–10']}],['legext',{sets:[2,2,2]}],'bbcurl'],
   pullB: ['pullupB','latpd','highrow','srow','facepull','ohtri','ropepd',['adduct',{sets:[2,2,2],reps:['12–15','12–15','12–15']}]],
-  pushB: ['ohp','incbb','cablelat','cablefly','hilofly',['legext',{sets:[2,2,2]}],'inccurl',['crunch',{sets:[3,3,3]}],'hammer'],
-  pullA: ['pullup','csrow','linrow','rdl',['legcurl',{reps:['10–12','10–12','10–12']}],'calf','skull','tripd','rdfly']
+  pushB: ['ohp','incbb','cablelat','cablefly','hilofly','inccurl',['crunch',{sets:[3,3,3]}],'hammer'],
+  pullA: ['pullup','csrow','linrow','rdl','calf','skull','tripd','rdfly']
 };
 const P2_META = {
-  pushA: { focus:'Ngực, vai trước, tay trước + leg press (chân chính 1)', dur:'65–75 phút' },
+  pushA: { focus:'Ngực, vai trước, tay trước + chân chính 1 (leg press, leg extension)', dur:'65–75 phút' },
   pullB: { focus:'Lưng xô, vai sau, tay sau + khép háng nhẹ · hôm sau đá bóng nên không tập chân nặng', dur:'60–70 phút' },
-  pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước + leg extension nhẹ', dur:'70–80 phút' },
-  pullA: { focus:'Lưng, vai sau, tay sau + chân chính 2 (RDL, leg curl, calf)', dur:'85–95 phút' }
+  pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước + core · không tập chân', dur:'65–75 phút' },
+  pullA: { focus:'Lưng, vai sau, tay sau + chân chính 2 (RDL, calf)', dur:'80–90 phút' }
 };
 // Buổi phụ: dùng vào ngày rảnh. Nhẹ, nhiều rep, không tập chân, ưu tiên vai giữa, tay, ngực trên và core.
 ALLEX.saPd = { id:'saPd', name:'Straight-arm pulldown (cáp)', type:'iso', sets:[3,3,3], reps:['12–15','12–15','12–15'], rest:'1:00', inc:'+1 nấc', m:{lats:1}, tip:'Tay gần thẳng, kéo cáp từ trên xuống đùi bằng lưng xô, không gập khuỷu.' };
@@ -383,7 +383,8 @@ const DEC_META = {
 const FB_META = {
   pushA: { focus:'Ngực, vai trước, tay trước · không tập chân (sau bóng CN)', dur:'55–65 phút' },
   pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước · không tập chân (sau bóng T4)', dur:'65–75 phút' },
-  pullB: { focus:'Lưng, vai sau, tay sau + chân nhẹ 2 bài (leg press, leg extension)', dur:'80–90 phút' }
+  pullA: { focus:'Lưng, vai sau, tay sau + chân chính 2 (leg curl, calf)', dur:'75–85 phút' },
+  pullB: { focus:'Lưng, vai sau, tay sau + chân chính 1 (leg press, leg extension)', dur:'80–90 phút' }
 };
 const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inP2(s) && P2_META[key] ? P2_META[key] : inFB(s) && FB_META[key] ? FB_META[key] : inDec(s) && DEC_META[key] ? DEC_META[key] : {});
 
@@ -474,7 +475,7 @@ function sessionKeyFor(s) { return (S.logs[s] && S.logs[s].session) || plannedSe
 const ORDER = {
   pushA: ['bench','incdb','latraise','dip','bbcurl','squat','legext'],
   pushB: ['ohp','incbb','cablelat','cablefly','hilofly','squat','legext','inccurl','preacher','crunch','hammer'],
-  pullA: ['pullup','csrow','linrow','legcurl','adduct','skull','tripd','rdfly'],
+  pullA: ['pullup','csrow','linrow','legcurl','calf','skull','tripd','rdfly'],
   pullB: ['pullupB','latpd','highrow','srow','legpress','legext','facepull','ohtri','ropepd']
 };
 function baseList(key, s) {
@@ -483,7 +484,8 @@ function baseList(key, s) {
   let orig = (SESSIONS[key] || { ex: [] }).ex.slice();
   if (s && inFB(s)) {
     if (key === 'pushA') orig = orig.filter(e => !e.leg);
-    else if (key === 'pullB') orig = orig.concat([ALLEX.legext]);
+    else if (key === 'pullA') orig = orig.filter(e => e.id !== 'adduct').concat([ALLEX.calf]);
+    else if (key === 'pullB') orig = orig.concat([Object.assign({}, ALLEX.legext, { sets:[2,2,2] })]);
     else if (key === 'pushB') orig = orig.concat([Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })]);
   } else if (s && inDec(s)) {
     if (key === 'pushA') orig = orig.filter(e => !e.leg);
