@@ -185,7 +185,7 @@ const INBODY_DAYS = { '2026-12-20': 'InBody mốc 1', '2027-01-17': 'InBody mố
 const DEC_FROM = '2026-11-30', DEC_TO = '2026-12-31';
 const inDec = s => s >= DEC_FROM && s <= DEC_TO;
 // Từ 14/12: đá bóng cố định T4 + CN (20:30). Lịch: T2 Push A · T3 Pull A · T4 bóng · T5 Push B · T6 Pull B · T7 Upper vai + tay · CN bóng. Tuần 11 giữ lịch về đích.
-// Tuần 14–20/12 (ngoại lệ): nghỉ T3, T5 Pull A, T6 Push B, T7 Pull B bỏ chân (sáng CN đá bóng).
+// Tuần 14–20/12 (ngoại lệ, không đá bóng T4): T3 nghỉ, T4 Pull A, T5 Push B, T6 Pull B (có chân), T7 Upper vai + tay nhẹ, CN bóng sáng.
 const FB_FROM = '2026-12-14';
 const inFB = s => s >= FB_FROM && s <= PLAN_END && weekOf(s) <= 10;
 // ===== Sau Tết: kế hoạch 27 tuần 10/2 → 10/8/2027 (tuần 1 bắt đầu T2 8/2, tập từ T4 10/2) =====
@@ -385,7 +385,7 @@ const FB_META = {
   pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước · không tập chân (sau bóng T4)', dur:'65–75 phút' },
   pullB: { focus:'Lưng, vai sau, tay sau + chân nhẹ 2 bài (leg press, leg extension)', dur:'80–90 phút' }
 };
-const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inP2(s) && P2_META[key] ? P2_META[key] : inFB(s) && FB_META[key] ? FB_META[key] : inDec(s) && DEC_META[key] ? DEC_META[key] : {}, s === '2026-12-19' && key === 'pullB' ? { focus:'Lưng, vai sau, tay sau · bỏ chân vì sáng mai đá bóng', dur:'65–75 phút' } : {});
+const sessMeta = (key, s) => Object.assign({}, SESSIONS[key], inP2(s) && P2_META[key] ? P2_META[key] : inFB(s) && FB_META[key] ? FB_META[key] : inDec(s) && DEC_META[key] ? DEC_META[key] : {});
 
 const WEEK_RIR = ['3','2–3','2–3','2','3–4','2','1–2','1–2','3–4','1–2','1','1'];
 const WEEK_NOTE = [
@@ -446,7 +446,7 @@ function plannedSession(s) {
   if (w < 0 || w > 11) return null;
   if (inP2(s)) return ['pushA','pullB','ball','pushB','pullA','rest','rest'][d];
   if (s === '2026-12-12') return 'upperM';
-  const WK4 = { '2026-12-15':'rest', '2026-12-17':'pullA', '2026-12-18':'pushB', '2026-12-19':'pullB' };
+  const WK4 = { '2026-12-15':'rest', '2026-12-16':'pullA', '2026-12-17':'pushB', '2026-12-18':'pullB', '2026-12-19':'upperS' };
   if (WK4[s]) return WK4[s];
   if (inFB(s)) return ['pushA','pullA','ball','pushB','pullB','upperS','ball'][d];
   if (inDec(s)) return ['upperL','pullB','ball','pushA','pullA','pushB','rest'][d];
@@ -495,7 +495,7 @@ function baseList(key, s) {
 }
 function plannedList(s, key) {
   const w = weekOf(s); let list = baseList(key, s);
-  if ((w === 11 && !inP2(s) && (key === 'pullA' || key === 'pullB')) || (s === '2026-12-19' && key === 'pullB')) list = list.filter(e => !e.leg);
+  if ((w === 11 && !inP2(s) && (key === 'pullA' || key === 'pullB')) ) list = list.filter(e => !e.leg);
   const log = S.logs[s] || UI.drafts[s];
   if (log && log.session === key && log.swap) list = list.map(e => log.swap[e.id] && ALLEX[log.swap[e.id]] ? ALLEX[log.swap[e.id]] : e);
   return list;
