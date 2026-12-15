@@ -360,6 +360,20 @@ SESSIONS.upperS = { name:'Upper vai + tay', tag:'T7 · Upper', focus:'Ưu tiên 
   UM('tripd', 2, '10–12', '1:00'),
   UM('plank', 2, '40')
 ]};
+// Full body (buổi thêm): xen kẽ đẩy, kéo, chân; RIR 2–3 để không ảnh hưởng buổi chính. Dùng khi lỡ một buổi hoặc rảnh T7.
+const FBD = (id, n, reps, rest) => Object.assign({}, ALLEX[id], { sets:[n,n,n], reps:[reps,reps,reps], rest: rest || ALLEX[id].rest, bonus:true });
+SESSIONS.fullbody = { name:'Full body', tag:'Thêm · toàn thân', focus:'Ngực trên, lưng, chân, vai giữa, tay, core · đẩy, kéo, chân xen kẽ · RIR 2–3', dur:'60–70 phút', ex:[
+  FBD('incdb', 3, '8–10', '2:00'),
+  FBD('latpd', 3, '8–10', '1:45'),
+  FBD('legpress', 3, '10–12', '2:00'),
+  FBD('csrow', 3, '8–10', '1:45'),
+  FBD('cablelat', 3, '12–15', '1:00'),
+  FBD('rdl', 3, '8–10', '2:00'),
+  FBD('cableCurl', 2, '10–12', '1:00'),
+  FBD('tripd', 2, '10–12', '1:00'),
+  FBD('plank', 2, '40')
+]};
+
 // Tháng 12: Push A bỏ chân (chân dồn sang T6 + T7), Push B thêm 2 bài chân nhẹ + core
 const DEC_PUSHB_EXTRA = () => [ALLEX.squat, ALLEX.legext, Object.assign({}, ALLEX.crunch, { sets:[3,3,3] })];
 const DEC_META = {
@@ -875,8 +889,9 @@ function viewToday() {
     html += `<div class="card"><span class="muted" style="line-height:1.6">${plannedSession(s) === 'rest' ? 'Hôm nay nghỉ theo lịch. Ngủ 7–8 tiếng, protein khoảng 150–160 g, creatine 5 g như thường lệ.' : 'Ngày này không có lịch tập.'}</span></div>
     <section class="card"><b>Thêm buổi tập</b><span class="small muted">Rảnh và muốn tập thêm? Chọn một buổi có sẵn hoặc tự chọn bài.</span>
       <button class="btn primary" style="height:auto;min-height:56px;padding:10px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left" data-act="addsess" data-k="bonus"><span>Buổi phụ · ${SESSIONS.bonus.dur}</span><span style="font-size:12px;font-weight:500">7 bài nhẹ cho vai giữa, tay, ngực trên, lưng, core · không chân</span></button>
+      <button class="btn" style="height:auto;min-height:52px;padding:10px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left" data-act="addsess" data-k="fullbody"><span>Full body · ${SESSIONS.fullbody.dur}</span><span style="font-size:12px;font-weight:500">9 bài toàn thân, đẩy kéo chân xen kẽ · có chân, tránh làm ngày trước đá bóng</span></button>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${['pushA','pushB','pullA','pullB','core'].map(k => `<button class="btn" data-act="addsess" data-k="${k}">${SESSIONS[k].name}</button>`).join('')}<button class="btn" data-act="addsess" data-k="free">Buổi tự do</button></div>
-      <span class="tiny dim">Buổi phụ giữ RIR 2–3 để không ảnh hưởng buổi chính. Tối đa 1 buổi phụ mỗi tuần, tránh làm ngay trước Push A hoặc Pull A. Buổi thêm được tính vào thống kê và kỷ lục, không làm lệch lịch các tuần sau.</span></section>`;
+      <span class="tiny dim">Buổi phụ và Full body giữ RIR 2–3 để không ảnh hưởng buổi chính. Tối đa 1 buổi thêm mỗi tuần, tránh làm ngay trước Push A hoặc Pull A. Buổi thêm được tính vào thống kê và kỷ lục, không làm lệch lịch các tuần sau.</span></section>`;
   } else {
     const log = getLog(s);
     const planned = plannedList(s, key).map(e => e.id);
@@ -927,7 +942,7 @@ function exCard(ex, i, log, s, w, extra) {
   return h + `</article>`;
 }
 
-const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', upperM: '#2DD4BF', upperS: '#14B8A6', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
+const SESS_COLOR = { pushA: '#FF6A26', pushB: '#FF9A5C', pullA: '#E8B23A', pullB: '#F2D27A', core: '#6F9DF0', upperL: '#38BDF8', upperM: '#2DD4BF', upperS: '#14B8A6', fullbody: '#C084FC', ball: '#4ADE80', free: '#A78BFA', bonus: '#F472B6', rest: '#55555C' };
 function viewLog() {
   const t = todayStr(), mon = d => addDays(d, -dow(d));
   const dates = Object.keys(S.logs).filter(isTrained).sort();
@@ -957,7 +972,7 @@ function viewLog() {
     }
     h += `<span class="tiny" style="text-align:right;line-height:1.4;font-variant-numeric:tabular-nums">${s7.ton ? fmtKg(s7.ton) : '–'}<br><span class="dim">${s7.sets} set</span></span></div>`;
   });
-  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['upperM','Upper gộp'],['upperS','Upper T7'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
+  h += `<div class="row tiny dim" style="flex-wrap:wrap;gap:6px 12px">${[['pushA','Push A'],['pushB','Push B'],['pullA','Pull A'],['pullB','Pull B'],['core','Vai – core'],['upperL','Upper nhẹ'],['upperM','Upper gộp'],['upperS','Upper T7'],['fullbody','Full body'],['bonus','Buổi phụ'],['free','Tự do'],['ball','Bóng / chạy']].map(([k, n]) => `<span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:${SESS_COLOR[k]}"></i>${n}</span>`).join('')}</div><span class="tiny dim">Chấm càng to, khối lượng nâng (kg × rep) càng lớn.</span></section>`;
   return h;
 }
 function viewPlan() {
