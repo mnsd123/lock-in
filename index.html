@@ -293,13 +293,13 @@ ALLEX.calf = { id:'calf', name:'Calf raise', alt:'Calf raise ngồi', rule:'odd'
 // Sau Tết (10/2–10/8): T2 Push A · T3 Pull B · T4 bóng · T5 Push B · T6 Pull A. Thứ tự bài ghi thẳng ở đây.
 const P2_LIST = {
   pushA: ['bench','incdb','latraise','dip',['legpress',{reps:['8–10','8–10','8–10']}],['legext',{sets:[2,2,2]}],'bbcurl'],
-  pullB: ['pullupB','latpd','highrow','srow','facepull','ohtri','ropepd',['adduct',{sets:[2,2,2],reps:['12–15','12–15','12–15']}]],
+  pullB: ['pullupB','latpd','highrow','srow',['latraise',{sets:[3,3,3]}],'facepull','ohtri','ropepd',['adduct',{sets:[2,2,2],reps:['12–15','12–15','12–15']}]],
   pushB: ['ohp','incbb','cablelat','cablefly','hilofly','inccurl',['crunch',{sets:[3,3,3]}],'hammer'],
   pullA: ['pullup','csrow','linrow','rdl','calf','skull','tripd','rdfly']
 };
 const P2_META = {
   pushA: { focus:'Ngực, vai trước, tay trước + chân chính 1 (leg press, leg extension)', dur:'65–75 phút' },
-  pullB: { focus:'Lưng xô, vai sau, tay sau + khép háng nhẹ · hôm sau đá bóng nên không tập chân nặng', dur:'60–70 phút' },
+  pullB: { focus:'Lưng xô, vai giữa, vai sau, tay sau + khép háng nhẹ · hôm sau đá bóng nên không tập chân nặng', dur:'65–75 phút' },
   pushB: { focus:'Vai (OHP đầu buổi), ngực trên, tay trước + core · không tập chân', dur:'65–75 phút' },
   pullA: { focus:'Lưng, vai sau, tay sau + chân chính 2 (RDL, calf)', dur:'80–90 phút' }
 };
@@ -462,6 +462,15 @@ let S = { logs:{}, body:[{ date:'2026-11-14', weight:76.9, bfm:17.5, pbf:22.8, s
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 S.custom = Object.assign({ ex: {}, swaps: {} }, S.custom || {});
 Object.values(S.custom.ex).forEach(e => ALLEX[e.id] = e);
+// Mốc sao lưu gần nhất, lưu riêng để không lẫn vào dữ liệu tập
+const BK = 'tt27-backup';
+const bk = () => { try { return JSON.parse(localStorage.getItem(BK)) || {}; } catch (e) { return {}; } };
+const setBk = o => { try { localStorage.setItem(BK, JSON.stringify(Object.assign(bk(), o))); } catch (e) {} };
+function backupDue() {
+  const t = todayStr(), b = bk(); if (b.snooze && b.snooze > t) return false;
+  if (Object.keys(S.logs).filter(isTrained).length < 2) return false;
+  return !b.last || diffDays(b.last, t) >= 7;
+}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Không lưu được: bộ nhớ trình duyệt bị chặn'); } }
 
 const UI = { tab:'today', date: todayStr(), open:null, range:7, lift:null, drafts:{}, map:'vol', planView:'cal' };
@@ -512,7 +521,7 @@ const primaryOf = ex => Object.entries(ex.m).sort((a, b) => b[1] - a[1])[0][0];
 function swapExercise(s, oldId, newId, permanent) {
   const log = getLog(s), key = log.session, w = weekOf(s), ex = ALLEX[newId];
   const base = baseList(key, s).map(e => e.id);
-  const last = lastSets(newId, 0, s), n = log.ex[oldId] ? log.ex[oldId].sets.length : setCount(ex, w);
+  const last = lastSets(newId, 0, s), n = log.ex[oldId] ? log.ex[oldId].sets.length : setCount(ex, w, s);
   const fresh = { v: 0, sets: Array.from({ length: n }, () => ({ kg: last ? last.sets[0].kg : '', rep: '', rir: '', done: false })) };
   const ne = {}; let put = false;
   Object.entries(log.ex).forEach(([id, e]) => { if (id === oldId) { ne[newId] = fresh; put = true; } else if (id !== newId) ne[id] = e; });
@@ -535,7 +544,8 @@ function exOptions(excludeIds) {
   const order = ['Bài của bạn'].concat(Object.values(MUSCLES));
   return Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(g => `<optgroup label="${esc(g)}">${groups[g].map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('');
 }
-function setCount(ex, w) {
+function setCount(ex, w, s) {
+  if (s && inP2(s) && p2n(s) === 26 && ex.type === 'main') return 1; // tuần kiểm tra: 1 set tốt nhất
   const p = phaseOf(Math.max(0, Math.min(11, w)));
   const base = ex.sets[p];
   if (w === 4 || w === 8) return ex.leg ? 2 : Math.max(1, Math.round(base * 0.6));
@@ -566,7 +576,7 @@ function buildLog(s, key) {
   exList(s, key).forEach(ex => {
     const v = defaultVariant(ex, w); const last = lastSets(ex.id, v, s);
     const kg = last ? last.sets[0].kg : '';
-    log.ex[ex.id] = { v, sets: Array.from({ length: setCount(ex, w) }, () => ({ kg, rep:'', rir:'', done:false })) };
+    log.ex[ex.id] = { v, sets: Array.from({ length: setCount(ex, w, s) }, () => ({ kg, rep:'', rir:'', done:false })) };
   });
   return log;
 }
@@ -580,11 +590,13 @@ function commit(s) { if (!S.logs[s]) { S.logs[s] = getLog(s); delete UI.drafts[s
 function doneSets(log) { return log && log.ex ? Object.values(log.ex).reduce((a, e) => a + e.sets.filter(x => x.done).length, 0) : 0; }
 function isTrained(s) { const l = S.logs[s]; return !!l && (l.done || doneSets(l) > 0 || !!l.ball); }
 
+// Đủ rep nhưng có set ghi RIR 0: đã tập tới giới hạn, chưa tăng tạ. Không ghi RIR thì xét theo rep như cũ.
+const maxedOut = sets => sets.some(x => x.rir !== '' && x.rir != null && +x.rir <= 0);
 function upHint(ex, v, s) {
   const last = lastSets(ex.id, v, s); if (!last) return null;
   const top = parseInt(String(repsFor(ex, weekOf(s))).split('–').pop(), 10);
   const all = last.sets.every(x => +x.rep >= top);
-  return { last, up: all };
+  return { last, up: all && !maxedOut(last.sets), hold: all && maxedOut(last.sets) };
 }
 
 /* ================= KỶ LỤC, TẠ ĐỀ XUẤT, HẠNG ================= */
@@ -625,6 +637,7 @@ function suggestKg(ex, v, s) {
   const asst = ex.assist && !v;
   const kg0 = asst ? Math.min(...last.sets.map(x => +x.kg || 0)) : Math.max(...last.sets.map(x => +x.kg)), atTop = last.sets.filter(x => (+x.kg || 0) === kg0);
   const step = stepOf(ex), rirS = rirFor(ex, w);
+  if (atTop.every(x => +x.rep >= hi) && maxedOut(atTop)) return { kg: kg0, reps: hi, rir: rirS, why: `buổi ${short(last.date)} đủ ${hi} rep nhưng có set RIR 0, giữ ${asst ? 'trợ lực' : 'tạ'} ${kg0} kg đến khi còn dư 1 rep` };
   if (asst && atTop.every(x => +x.rep >= hi)) return kg0 <= 0 ? { kg: 0, reps: hi, rir: rirS, why: `đã hết trợ lực, buổi ${short(last.date)} chạm ${hi} rep: thêm tạ đeo khi đủ sức` } : { kg: Math.max(0, +(kg0 - step).toFixed(2)), reps: lo, rir: rirS, why: `buổi ${short(last.date)} đã chạm ${hi} rep ở trợ lực ${kg0} kg, giảm 1 nấc trợ lực` };
   if (atTop.every(x => +x.rep >= hi)) return { kg: +(kg0 + step).toFixed(2), reps: lo, rir: rirS, why: `buổi ${short(last.date)} đã chạm ${hi} rep ở ${kg0} kg, tăng 1 bậc` };
   const best = Math.max(...atTop.map(x => +x.rep));
@@ -762,7 +775,7 @@ function planVolume(from, to) {
   const vol = {}; Object.keys(FINE).forEach(k => vol[k] = 0);
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const key = plannedSession(d); if (!key || !SESSIONS[key].ex.length) continue;
-    exList(d, key, true).forEach(ex => { const n = setCount(ex, weekOf(d)); for (const [m, w] of Object.entries(fineM(ex))) vol[m] += n * w; });
+    exList(d, key, true).forEach(ex => { const n = setCount(ex, weekOf(d), d); for (const [m, w] of Object.entries(fineM(ex))) vol[m] += n * w; });
   }
   return vol;
 }
@@ -866,7 +879,9 @@ function viewToday() {
 
   const p2 = inP2(s), p2k = p2 ? p2n(s) : 0, wOk = p2 || (w >= 0 && w <= 11);
   const status = p2 ? `Tuần ${p2k} · ${P2_PHASE(p2k)}` : w < 0 ? `Plan bắt đầu ${short(PLAN_START)}` : w > 11 ? (s < P2_START ? `Nghỉ Tết · tập lại ${short(P2_START)}` : 'Kế hoạch đã xong') : `Tuần ${w} · ${PHASE[phaseOf(w)]}`;
-  let html = `<div class="between"><span class="eyebrow">${fmtDate(s)}${s === t ? ' · hôm nay' : ''}</span><span class="mono small dim">${daysToTet > 0 ? 'Tết còn ' + daysToTet + ' ngày' : 'Chúc mừng năm mới'}</span></div>${strip}`;
+  let html = `<div class="between"><span class="eyebrow">${fmtDate(s)}${s === t ? ' · hôm nay' : ''}</span><span class="mono small dim">${daysToTet > 0 ? 'Tết còn ' + daysToTet + ' ngày' : inP2(t) ? 'Tuần ' + p2n(t) + '/27' : t < P2_START ? 'Chúc mừng năm mới' : ''}</span></div>${strip}`;
+
+  if (s === t && backupDue()) html += `<section class="card" style="border-color:#6A2A0E"><b>Sao lưu dữ liệu tuần này</b><span class="small muted">${bk().last ? 'Lần gần nhất: ' + short(bk().last) + '.' : 'Chưa sao lưu lần nào.'} Dữ liệu chỉ nằm trên máy này, nên lưu một bản vào Tệp hoặc iCloud.</span><div class="row"><button class="btn primary" data-act="export">Sao lưu ngay</button><button class="btn" data-act="bkLater">Nhắc lại ngày mai</button></div><a id="dl" class="small" style="display:none"></a></section>`;
 
   const lv = sessionTargets(key, s); const L = figLevels(lv);
   const showBack = ['pullA','pullB'].includes(key);
@@ -911,7 +926,7 @@ function viewToday() {
 }
 
 function exCard(ex, i, log, s, w, extra) {
-  const e = log.ex[ex.id] || (log.ex[ex.id] = { v: defaultVariant(ex, w), sets: Array.from({ length: setCount(ex, w) }, () => ({ kg:'', rep:'', rir:'', done:false })) });
+  const e = log.ex[ex.id] || (log.ex[ex.id] = { v: defaultVariant(ex, w), sets: Array.from({ length: setCount(ex, w, s) }, () => ({ kg:'', rep:'', rir:'', done:false })) });
   const done = e.sets.filter(x => x.done).length, open = UI.open === ex.id;
   const reps = repsFor(ex, w), rir = rirFor(ex, w);
   let h = `<article class="ex${open ? ' open' : ''}${done === e.sets.length ? ' complete' : ''}">
@@ -922,7 +937,7 @@ function exCard(ex, i, log, s, w, extra) {
   if (open) {
     const hint = upHint(ex, e.v, s);
     h += `<div class="exbody">`;
-    if (hint) h += `<div class="hint${hint.up ? ' up' : ''}">Lần trước (${short(hint.last.date)}): ${hint.last.sets.map(x => `${x.kg}×${x.rep}`).join(', ')}${hint.up ? `. Đã chạm ${reps.split('–').pop()} rep mọi set: ${ex.assist && !e.v ? 'giảm 1 nấc trợ lực' : 'tăng ' + ex.inc}.` : '.'}</div>`;
+    if (hint) h += `<div class="hint${hint.up ? ' up' : ''}">Lần trước (${short(hint.last.date)}): ${hint.last.sets.map(x => `${x.kg}×${x.rep}`).join(', ')}${hint.up ? `. Đã chạm ${reps.split('–').pop()} rep mọi set: ${ex.assist && !e.v ? 'giảm 1 nấc trợ lực' : 'tăng ' + ex.inc}.` : hint.hold ? `. Đủ rep nhưng có set RIR 0: giữ nguyên mức này thêm một buổi.` : '.'}</div>`;
     const sg = suggestKg(ex, e.v, s);
     if (sg && e.sets.some(x => !x.done)) h += `<div class="sugg"><div><b class="mono">${sg.kg} kg × ${sg.reps}</b><span class="tiny dim">Tạ đề xuất · RIR ${sg.rir} · ${esc(sg.why)}</span></div><button class="btn" style="height:38px;padding:0 14px;font-size:13px" data-act="usesugg" data-id="${ex.id}" data-kg="${sg.kg}">Dùng</button></div>`;
     h += `<div class="setgrid sethead"><span>SET</span><span>${ex.assist && !e.v ? 'TRỢ LỰC' : 'KG'}</span><span>REP</span><span>RIR</span><span></span></div>`;
@@ -1028,6 +1043,7 @@ function lineChart(points, opts) {
   const area = path + ` L${X(D(sorted[sorted.length - 1].x).getTime()).toFixed(1)} ${H - P.b} L${X(D(sorted[0].x).getTime()).toFixed(1)} ${H - P.b} Z`;
   const last = sorted[sorted.length - 1];
   g += `<path d="${area}" fill="url(#ag)"/><path d="${path}" fill="none" stroke="#FF6A26" stroke-width="2"/>`;
+  if (opts.avg && sorted.length >= 5) g += `<path d="${sorted.map((p, i) => { const f = addDays(p.x, -6), q = sorted.filter(z => z.x >= f && z.x <= p.x); return `${i ? 'L' : 'M'}${X(D(p.x).getTime()).toFixed(1)} ${Y(q.reduce((a, z) => a + z.y, 0) / q.length).toFixed(1)}`; }).join(' ')}" fill="none" stroke="#F4F4F5" stroke-width="1.5" stroke-dasharray="4 3"/>`;
   sorted.forEach(p => g += `<circle cx="${X(D(p.x).getTime())}" cy="${Y(p.y)}" r="2.5" fill="#FF8A4A"/>`);
   g += `<circle cx="${X(D(last.x).getTime())}" cy="${Y(last.y)}" r="5" fill="#FF6A26" stroke="#050505" stroke-width="2"/>`;
   g += `<text x="${P.l}" y="${H - 6}">${short(ymd(new Date(x0)))}</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end">${short(ymd(new Date(x1)))}</text>`;
@@ -1095,12 +1111,13 @@ function viewStats() {
   });
   h += `</div></section>`;
 
-  // Nhật ký: 12 tuần x 7 ngày
-  h += `<section class="card"><b>Nhật ký 11 tuần</b><div class="heat"><span></span>${Array.from({ length: 12 }, (_, w) => `<span style="text-align:center">${w}</span>`).join('')}`;
+  // Nhật ký: trước Tết 12 tuần, sau Tết 27 tuần
+  const hp2 = t > PLAN_END, hN = hp2 ? 27 : 12;
+  h += `<section class="card"><b>${hp2 ? 'Nhật ký 27 tuần sau Tết' : 'Nhật ký 11 tuần'}</b><div class="heat" style="grid-template-columns:20px repeat(${hN},minmax(0,1fr))${hp2 ? ';gap:2px' : ''}"><span></span>${Array.from({ length: hN }, (_, w) => `<span style="text-align:center;white-space:nowrap">${hp2 ? ((w + 1) % 4 === 0 || w === 0 ? w + 1 : '') : w}</span>`).join('')}`;
   for (let i = 0; i < 7; i++) {
     h += `<span>${DOW[i]}</span>`;
-    for (let w = 0; w < 12; w++) {
-      const d = w === 0 ? addDays(W1, -7 + i) : addDays(W1, (w - 1) * 7 + i);
+    for (let w = 0; w < hN; w++) {
+      const d = hp2 ? addDays(P2_W1, w * 7 + i) : w === 0 ? addDays(W1, -7 + i) : addDays(W1, (w - 1) * 7 + i);
       const n = S.logs[d] ? Math.max(doneSets(S.logs[d]), S.logs[d].ball ? 8 : 0) : 0;
       const c = n === 0 ? '#151517' : n < 6 ? LV[1][1] : n < 12 ? LV[2][1] : n < 18 ? LV[3][1] : LV[4][1];
       h += `<i style="background:${c}" title="${short(d)}"></i>`;
@@ -1116,8 +1133,20 @@ function viewStats() {
   if (prs.length > 6) h += `<button class="linkbtn" data-act="allPR">${UI.allPR ? 'Thu gọn' : 'Xem tất cả ' + prs.length + ' bài'}</button>`;
   h += `</section>`;
 
+  // Mục tiêu sức mạnh: incline dumbbell 20 kg × 12
+  const GO = { id: 'incdb', kg: 20, rep: 12 };
+  let gb = null, gAt = 0, gHit = '';
+  Object.entries(S.logs).forEach(([d, l]) => { const e = l.ex && l.ex[GO.id]; if (!e || e.v) return; e.sets.filter(okSet).forEach(x => {
+    if (!gb || e1(x) > e1(gb)) gb = { kg: +x.kg, rep: +x.rep, date: d };
+    if (+x.kg >= GO.kg) { gAt = Math.max(gAt, +x.rep); if (+x.rep >= GO.rep && (!gHit || d < gHit)) gHit = d; } }); });
+  const gp = gHit ? 100 : gb ? Math.min(99, Math.round(e1(gb) / (GO.kg * (1 + GO.rep / 30)) * 100)) : 0;
+  h += `<section class="card"><div class="between"><b>Mục tiêu: Incline dumbbell ${GO.kg} kg × ${GO.rep}</b><span class="mono small" style="color:var(--acc2)">${gp}%</span></div>
+    <div class="track"><div style="width:${gp}%;background:linear-gradient(90deg,#A3300A,#FF6A26,#FFC08A)"></div></div>
+    <span class="small muted">${gHit ? `Đã đạt ngày ${short(gHit)}.` : !gb ? 'Chưa có set incline dumbbell nào được ghi.' : `Set tốt nhất: ${gb.kg} kg × ${gb.rep} (${short(gb.date)}). ${gAt ? `Ở mức ${GO.kg} kg đã được ${gAt} rep, còn thiếu ${GO.rep - gAt} rep.` : `Chưa ghi set nào ở ${GO.kg} kg.`}`}</span>
+    <span class="tiny dim">Tính theo số kg mỗi bên tay. Phần trăm dựa trên 1RM ước tính.</span></section>`;
+
   // Sức mạnh: e1RM theo bài
-  const lifts = ['bench','ohp','csrow','pullup','dip','latpd','dbsp','incbb','squat'];
+  const lifts = ['bench','incdb','ohp','csrow','pullup','dip','latpd','dbsp','incbb','squat'];
   const has = lifts.filter(id => Object.values(S.logs).some(l => l.ex && l.ex[id] && l.ex[id].sets.some(x => x.done && x.kg && x.rep)));
   const lift = UI.lift && lifts.includes(UI.lift) ? UI.lift : (has[0] || 'bench');
   const pts = Object.entries(S.logs).filter(([, l]) => l.ex && l.ex[lift]).map(([d, l]) => {
@@ -1132,11 +1161,36 @@ function viewStats() {
   return h;
 }
 
+// Cân trung bình 7 ngày và gợi ý calo
+function avgW(to, n) { const from = addDays(to, -(n - 1)), a = S.body.filter(b => +b.weight > 0 && b.date >= from && b.date <= to); return { n: a.length, v: a.length ? a.reduce((x, b) => x + +b.weight, 0) / a.length : null }; }
+function weightTrend(t) {
+  const now = avgW(t, 7), prev = avgW(addDays(t, -14), 7), o = { now, rate: null, msg: '', tone: '' };
+  if (now.n < 3) { o.msg = `Mới có ${now.n} lần cân trong 7 ngày qua. Cân ít nhất 3 buổi sáng mỗi tuần để có số trung bình đáng tin.`; return o; }
+  if (prev.n < 3) { o.msg = 'Cần thêm số cân của 2 tuần trước để so sánh. Chưa đổi mức ăn vội.'; return o; }
+  o.rate = (now.v - prev.v) / 2;
+  const k = inP2(t) ? p2n(t) : 0, r = o.rate;
+  if (t > PLAN_END && !k) { o.msg = 'Đang nghỉ Tết hoặc ngoài kế hoạch, không cần chỉnh mức ăn.'; return o; }
+  if (k >= 25) { o.msg = 'Tuần kiểm tra: ăn mức duy trì, chưa đổi mức ăn.'; return o; }
+  if (k >= 17) {
+    if (r < -.1) { o.msg = 'Đang sụt cân trong giai đoạn tăng cơ. Tăng khoảng 150 kcal/ngày.'; o.tone = 'warn'; }
+    else if (r > .25) { o.msg = 'Tăng cân hơi nhanh, dễ tích mỡ. Giảm khoảng 150 kcal/ngày.'; o.tone = 'warn'; }
+    else { o.msg = 'Đúng nhịp tăng cơ. Giữ nguyên mức ăn.'; o.tone = 'good'; }
+  } else if (r > -.2) { o.msg = 'Cân gần như đứng yên trong giai đoạn giảm mỡ. Giảm khoảng 150 kcal/ngày hoặc đi bộ thêm, không xuống dưới khoảng 2.000 kcal. Nếu vòng eo vẫn giảm thì giữ nguyên.'; o.tone = 'warn'; }
+  else if (r < -.75) { o.msg = 'Giảm hơi nhanh, dễ mất cơ. Tăng khoảng 150 kcal/ngày.'; o.tone = 'warn'; }
+  else { o.msg = 'Đúng nhịp giảm mỡ. Giữ nguyên mức ăn.'; o.tone = 'good'; }
+  return o;
+}
 function viewBody() {
   const list = S.body.slice().sort((a, b) => a.date < b.date ? 1 : -1);
-  const first = list[list.length - 1], last = list[0];
-  const T = [['weight','Cân nặng','kg',[73,74],'down'],['bfm','Khối mỡ','kg',[13,14],'down'],['pbf','% mỡ','%',[17.5,19],'down'],['smm','Cơ xương (SMM)','kg',[33.8,34.4],'up']];
-  let h = `<h1>Cơ thể</h1><section class="card"><div class="between"><b>Mục tiêu 5/2/2027</b><span class="tiny dim">so với ${short(first.date)}</span></div>`;
+  const td = todayStr(), P2B = td > PLAN_END, tr = weightTrend(td), wToday = (S.body.find(b => b.date === td) || {}).weight || '';
+  const first = (P2B && list.find(b => b.date <= '2027-02-14' && b.pbf)) || list[list.length - 1];
+  const wBand = P2B ? [71.5, 73.5] : [73, 74];
+  const T = P2B ? [['weight','Cân nặng','kg',wBand,'down'],['bfm','Khối mỡ','kg',[12,12.8],'down'],['pbf','% mỡ','%',[16.5,17.5],'down'],['smm','Cơ xương (SMM)','kg',[34,35],'up']] : [['weight','Cân nặng','kg',[73,74],'down'],['bfm','Khối mỡ','kg',[13,14],'down'],['pbf','% mỡ','%',[17.5,19],'down'],['smm','Cơ xương (SMM)','kg',[33.8,34.4],'up']];
+  let h = `<h1>Cơ thể</h1><section class="card"><div class="between"><b>Cân hôm nay</b><span class="tiny dim">sáng, lúc đói</span></div>
+    <form id="weighForm" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="field mono" type="number" step="0.1" min="30" max="250" inputmode="decimal" id="wNow" aria-label="Cân nặng hôm nay (kg)" placeholder="kg" value="${wToday}"><button class="btn primary" type="submit">${wToday ? 'Sửa' : 'Lưu'}</button></form>
+    ${tr.now.v ? `<div class="between"><span class="small">Trung bình 7 ngày</span><span class="mono small">${tr.now.v.toFixed(1)} kg${tr.rate == null ? '' : ` · ${tr.rate > 0 ? '+' : tr.rate < 0 ? '−' : ''}${Math.abs(tr.rate).toFixed(2)} kg/tuần`}</span></div>` : ''}
+    <div class="hint" ${tr.tone ? `style="color:${tr.tone === 'good' ? 'var(--good)' : 'var(--acc2)'}"` : ''}>${tr.msg}</div></section>
+  <section class="card"><div class="between"><b>${P2B ? 'Mục tiêu 10/8/2027 · 17% mỡ' : 'Mục tiêu 5/2/2027'}</b><span class="tiny dim">so với ${short(first.date)}</span></div>`;
   T.forEach(([k, n, u, band, dir]) => {
     const latest = list.find(b => b[k] !== '' && b[k] != null);
     const v = latest ? +latest[k] : null, base = +first[k];
@@ -1144,8 +1198,8 @@ function viewBody() {
     const prog = v == null ? 0 : Math.max(0, Math.min(100, (dir === 'down' ? base - v : v - base) / span * 100));
     h += `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:baseline"><span class="small">${n}</span><span class="mono small">${v == null ? '–' : v}${u} <span class="dim">→ ${band[0]}–${band[1]}${u}</span></span><div class="track" style="grid-column:1/-1"><div style="width:${prog}%;background:linear-gradient(90deg,#A3300A,#FF6A26,#FFC08A)"></div></div></div>`;
   });
-  h += `</section>`;
-  h += `<section class="card"><b>Cân nặng</b>${lineChart(list.filter(b => b.weight).map(b => ({ x: b.date, y: +b.weight })), { band: [73, 74], label: 'Biểu đồ cân nặng', empty: 'Chưa có số đo.' })}<span class="tiny dim">Đo cùng điều kiện: buổi sáng lúc đói, sau khi đi vệ sinh. Creatine có thể làm tăng 0.5–1 kg nước.</span></section>`;
+  h += `<span class="tiny dim">${P2B ? 'Cân nặng, khối mỡ và cơ là ước tính tương ứng với 17% mỡ, chỉnh lại sau mỗi lần InBody.' : 'Mốc tiếp theo: 17% mỡ và tăng cơ vào 10/8/2027.'}</span></section>`;
+  h += `<section class="card"><b>Cân nặng</b>${lineChart(list.filter(b => b.weight).map(b => ({ x: b.date, y: +b.weight })), { band: wBand, avg: true, label: 'Biểu đồ cân nặng', empty: 'Chưa có số đo.' })}<span class="tiny dim">Đo cùng điều kiện: buổi sáng lúc đói, sau khi đi vệ sinh. Creatine có thể làm tăng 0.5–1 kg nước. Từ 5 lần cân, nét đứt trắng là trung bình 7 ngày.</span></section>`;
 
   h += `<section class="card"><b>Thêm số đo</b>
     <form id="bodyForm" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -1159,10 +1213,11 @@ function viewBody() {
     </form></section>`;
 
   h += `<section class="card"><b>Lịch sử</b>`;
-  list.forEach(b => h += `<div class="between" style="border-top:1px solid var(--line);padding-top:8px"><div style="display:flex;flex-direction:column;gap:2px"><span class="mono small">${short(b.date)}/${D(b.date).getFullYear()}</span><span class="tiny dim">${[b.weight && b.weight + ' kg', b.bfm && 'mỡ ' + b.bfm + ' kg', b.pbf && b.pbf + '%', b.smm && 'SMM ' + b.smm, b.waist && 'eo ' + b.waist + ' cm'].filter(Boolean).join(' · ')}</span></div><button class="linkbtn" style="color:var(--dim)" data-act="delbody" data-d="${b.date}">Xoá</button></div>`);
+  (UI.allBody ? list : list.slice(0, 8)).forEach(b => h += `<div class="between" style="border-top:1px solid var(--line);padding-top:8px"><div style="display:flex;flex-direction:column;gap:2px"><span class="mono small">${short(b.date)}/${D(b.date).getFullYear()}</span><span class="tiny dim">${[b.weight && b.weight + ' kg', b.bfm && 'mỡ ' + b.bfm + ' kg', b.pbf && b.pbf + '%', b.smm && 'SMM ' + b.smm, b.waist && 'eo ' + b.waist + ' cm'].filter(Boolean).join(' · ')}</span></div><button class="linkbtn" style="color:var(--dim)" data-act="delbody" data-d="${b.date}">Xoá</button></div>`);
+  if (list.length > 8) h += `<button class="linkbtn" data-act="allBody">${UI.allBody ? 'Thu gọn' : 'Xem tất cả ' + list.length + ' lần đo'}</button>`;
   h += `</section>`;
 
-  h += `<section class="card"><b>Sao lưu dữ liệu</b><span class="small muted" style="line-height:1.5">Dữ liệu chỉ nằm trên iPhone này. Xuất file sao lưu mỗi tuần, nhất là trước khi đổi máy hoặc xoá app.</span>
+  h += `<section class="card"><b>Sao lưu dữ liệu</b><span class="small muted" style="line-height:1.5">Dữ liệu chỉ nằm trên iPhone này. Xuất file sao lưu mỗi tuần, nhất là trước khi đổi máy hoặc xoá app. ${bk().last ? 'Lần gần nhất: ' + short(bk().last) + '.' : 'Chưa sao lưu lần nào.'}</span>
     <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="export">Xuất file</button><button class="btn" data-act="copy">Sao chép</button><label class="btn" style="display:inline-flex;align-items:center">Nhập file<input type="file" accept="application/json,.json" id="importFile" style="display:none"></label></div>
     <a id="dl" class="small" style="display:none"></a></section>`;
   return h;
@@ -1171,9 +1226,16 @@ function viewBody() {
 /* ================= SỰ KIỆN ================= */
 let audio;
 function beep() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); }); } catch (e) {} }
+// Giữ màn hình sáng khi đang đếm giờ nghỉ, tự nhả sau khi hết giờ 2 phút
+let wl = null, wlBusy = false;
+async function wakeOn() { if (wl || wlBusy || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return; wlBusy = true; try { const k = await navigator.wakeLock.request('screen'); wl = k; k.addEventListener('release', () => { if (wl === k) wl = null; }); if (!timerLive()) wakeOff(); } catch (e) {} wlBusy = false; }
+function wakeOff() { if (wl) { const k = wl; wl = null; k.release().catch(() => {}); } }
+const timerLive = () => $('#timer').classList.contains('show') && Date.now() < timer.end + 120000;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && timerLive()) { wakeOn(); tick(); } });
 const timer = { end: 0, total: 0, beeped: false };
-function startTimer(sec, label) { timer.end = Date.now() + sec * 1000; timer.total = sec; timer.beeped = false; $('#timerL').textContent = label; $('#timer').classList.add('show'); tick(); try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
+function startTimer(sec, label) { timer.end = Date.now() + sec * 1000; timer.total = sec; timer.beeped = false; $('#timerL').textContent = label; $('#timer').classList.add('show'); tick(); wakeOn(); try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} }
 function tick() {
+  if (wl && !timerLive()) wakeOff();
   if (!$('#timer').classList.contains('show')) return;
   const left = Math.round((timer.end - Date.now()) / 1000), a = Math.abs(left);
   $('#timerT').textContent = (left < 0 ? '+' : '') + Math.floor(a / 60) + ':' + pad(a % 60);
@@ -1251,16 +1313,23 @@ document.addEventListener('click', async ev => {
   else if (act === 'usesugg') { const e = getLog(s).ex[b.dataset.id]; e.sets.forEach(x => { if (!x.done) x.kg = b.dataset.kg; }); commit(s); toast('Đã điền ' + b.dataset.kg + ' kg cho các set còn lại'); }
   else if (act === 'map') { UI.map = b.dataset.v; }
   else if (act === 'planView') { UI.planView = b.dataset.v; }
+  else if (act === 'allBody') { UI.allBody = !UI.allBody; }
   else if (act === 'allPR') { UI.allPR = !UI.allPR; }
   else if (act === 'ball') { const prev = (S.logs[s] && S.logs[s].ball) || {}; S.logs[s] = Object.assign(S.logs[s] || { session: 'ball', ex: {} }, { ball: { type: b.dataset.k, min: prev.min || '' }, done: b.dataset.k !== 'none' }); if (b.dataset.k === 'none') delete S.logs[s].ball; save(); }
   else if (act === 'range') { UI.range = +b.dataset.v; }
   else if (act === 'timerAdd') { timer.end += 15000; timer.total += 15; timer.beeped = false; tick(); return; }
   else if (act === 'timerStop') { $('#timer').classList.remove('show'); return; }
   else if (act === 'delbody') { if (!(await ask('Xoá số đo ngày ' + short(b.dataset.d) + '?'))) return; S.body = S.body.filter(x => x.date !== b.dataset.d); save(); }
+  else if (act === 'bkLater') { setBk({ snooze: addDays(todayStr(), 1) }); }
   else if (act === 'export' || act === 'copy') {
     const json = JSON.stringify(Object.assign({ app: 'tt27', at: new Date().toISOString() }, S));
-    if (act === 'copy') { try { await navigator.clipboard.writeText(json); toast('Đã sao chép dữ liệu. Dán vào Ghi chú để giữ.'); } catch (e) { toast('Không sao chép được, dùng Xuất file'); } return; }
-    const a = $('#dl'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `gymlock-${todayStr()}.json`; a.textContent = 'Bấm vào đây để lưu file sao lưu'; a.style.display = 'block'; a.click(); return;
+    if (act === 'copy') { try { await navigator.clipboard.writeText(json); setBk({ last: todayStr() }); render(); toast('Đã sao chép dữ liệu. Dán vào Ghi chú để giữ.'); } catch (e) { toast('Không sao chép được, dùng Xuất file'); } return; }
+    const file = new File([json], `gymlock-${todayStr()}.json`, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); setBk({ last: todayStr() }); render(); toast('Đã sao lưu dữ liệu'); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = $('#dl'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `gymlock-${todayStr()}.json`; a.textContent = 'Bấm vào đây để lưu file sao lưu'; a.style.display = 'block'; a.click(); setBk({ last: todayStr() }); return;
   }
   else return;
   render();
@@ -1282,7 +1351,7 @@ document.addEventListener('change', async ev => {
   } else if (el.dataset.act === 'lift') { UI.lift = el.value; render(); }
   else if (el.dataset.act === 'addex' && el.value) {
     const ex = ALLEX[el.value], log = getLog(s), w = weekOf(s), v = defaultVariant(ex, w), last = lastSets(ex.id, v, s);
-    log.ex[ex.id] = { v, sets: Array.from({ length: w >= 0 && w <= 11 ? setCount(ex, w) : 3 }, () => ({ kg: last ? last.sets[0].kg : '', rep: '', rir: '', done: false })) };
+    log.ex[ex.id] = { v, sets: Array.from({ length: w >= 0 && w <= 11 ? setCount(ex, w, s) : 3 }, () => ({ kg: last ? last.sets[0].kg : '', rep: '', rir: '', done: false })) };
     commit(s); UI.open = ex.id; render();
   }
   else if (el.id === 'importFile' && el.files[0]) {
@@ -1294,12 +1363,22 @@ document.addEventListener('change', async ev => {
     } catch (e) { toast('File không đúng định dạng sao lưu của app'); }
   }
 });
+function mergeBody(entry) {
+  const old = S.body.find(b => b.date === entry.date) || {}, e = Object.assign({ weight:'', waist:'', bfm:'', pbf:'', smm:'' }, old);
+  Object.entries(entry).forEach(([k, v]) => { if (v !== '') e[k] = v; });
+  S.body = S.body.filter(b => b.date !== entry.date).concat(e); save();
+}
 document.addEventListener('submit', ev => {
+  if (ev.target.id === 'weighForm') {
+    ev.preventDefault(); const v = parseFloat($('#wNow').value);
+    if (!(v >= 30 && v <= 250)) { toast('Nhập cân nặng bằng kg'); return; }
+    mergeBody({ date: todayStr(), weight: v }); render(); toast('Đã lưu ' + v + ' kg'); return;
+  }
   if (ev.target.id !== 'bodyForm') return; ev.preventDefault();
   const n = id => { const v = $(id).value; return v === '' ? '' : +v; };
   const entry = { date: $('#bDate').value, weight: n('#bWeight'), waist: n('#bWaist'), bfm: n('#bBfm'), pbf: n('#bPbf'), smm: n('#bSmm') };
   if (!entry.date || [entry.weight, entry.waist, entry.bfm, entry.pbf, entry.smm].every(v => v === '')) { toast('Nhập ít nhất một số đo'); return; }
-  S.body = S.body.filter(b => b.date !== entry.date).concat(entry); save(); toast('Đã lưu số đo ' + short(entry.date)); render();
+  mergeBody(entry); toast('Đã lưu số đo ' + short(entry.date)); render();
 });
 
 $('#sumClose').onclick = () => $('#sum').close();
@@ -1324,6 +1403,7 @@ $('#swapOk').onclick = async () => {
 };
 $('#sumShare').onclick = () => shareSummary();
 render();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(() => {}); }
 </script>
 </body>
